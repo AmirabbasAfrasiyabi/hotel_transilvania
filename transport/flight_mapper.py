@@ -84,7 +84,9 @@ def _simplify_slice(flight_slice, direction):
         "segments": [
             {
                 "from": _dig(seg, "origin", "iata_code"),
+                "from_city": _dig(seg, "origin", "city_name"),
                 "to": _dig(seg, "destination", "iata_code"),
+                "to_city": _dig(seg, "destination", "city_name"),
                 "departing_at": seg.get("departing_at"),
                 "arriving_at": seg.get("arriving_at"),
                 "flight_number": _flight_number(seg),

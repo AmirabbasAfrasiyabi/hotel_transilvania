@@ -6,7 +6,7 @@
 
   var apiUrl = root.dataset.apiUrl + window.location.search;
 
-  
+
   var filtersEl = document.getElementById("frFilters");
 
   /* ---- Mobile / tablet filter sheet (SnappTrip-style) ---- */
@@ -43,7 +43,7 @@
       }
     }
 
-    
+
     // Tablet bar: Filters + Sort left, count right (single row)
     var tbar = document.getElementById("frsTabletBar");
     if (!tbar) {
@@ -358,18 +358,8 @@
 
 
   var toolbarEl = document.getElementById("frToolbar");
-  if (toolbarEl && !document.getElementById("frToolbarCount")) {
-    var left = document.createElement("div");
-    left.className = "fr-toolbar-left";
-    while (toolbarEl.firstChild) {
-      left.appendChild(toolbarEl.firstChild);
-    }
-    toolbarEl.appendChild(left);
-    var dc = document.createElement("div");
-    dc.id = "frToolbarCount";
-    dc.className = "fr-toolbar-count";
-    toolbarEl.appendChild(dc);
-  }
+  // Do NOT wrap toolbar children — keep Sort on the left and results title on the right.
+  // (Older code moved everything into .fr-toolbar-left and broke the layout.)
 
   var sortLine = document.getElementById("frSortLine");
   var dateStripEl = document.getElementById("frsDateStrip");
@@ -921,262 +911,285 @@
       (m ? " " + m + "m" : "");
   }
 
-  function rangeRow(key, title, min, max) {
+  // ========== IMPROVED RANGE + FILTERS (Desktop) ==========
 
-    var safeMax =
-      max > min
-        ? max
-        : min + 1;
+  function rangeRow(key, title, min, max, caption) {
+    var safeMax = max > min ? max : min + 1;
+    var captionHtml = caption
+      ? '<div class="frs-section-caption">' + esc(caption) + "</div>"
+      : "";
 
     return (
-
-      '<div class="frs-filter-group" ' +
-        'data-range-group="' +
-        key +
-      '">' +
-
-        '<div class="frs-filter-title">' +
-          esc(title) +
+      '<div class="frs-section is-open" data-section="' + key + '" data-range-group="' + key + '">' +
+        '<button type="button" class="frs-section-header" aria-expanded="true">' +
+          '<span class="frs-section-title">' +
+            esc(title) +
+            '<span class="frs-section-dot" aria-hidden="true"></span>' +
+          "</span>" +
+          '<svg class="frs-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">' +
+            '<path d="M6 9l6 6 6-6"/>' +
+          "</svg>" +
+        "</button>" +
+        '<div class="frs-section-body-wrapper">' +
+          '<div class="frs-section-body">' +
+            captionHtml +
+            '<div class="frs-range">' +
+              '<div class="frs-range-track">' +
+                '<div class="frs-range-highlight" data-range-highlight="' + key + '"></div>' +
+                '<input type="range" class="frs-range-input" data-range-input="' + key + 'Min" ' +
+                  'min="' + min + '" max="' + safeMax + '" value="' + min + '" step="1">' +
+                '<input type="range" class="frs-range-input" data-range-input="' + key + 'Max" ' +
+                  'min="' + min + '" max="' + safeMax + '" value="' + safeMax + '" step="1">' +
+              "</div>" +
+              '<div class="frs-range-labels">' +
+                '<output data-range-label="' + key + 'Min"></output>' +
+                '<output data-range-label="' + key + 'Max"></output>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
         "</div>" +
-
-        '<div class="frs-range-values">' +
-
-          '<span data-range-label="' +
-            key +
-            'Min"></span>' +
-
-          " &ndash; " +
-
-          '<span data-range-label="' +
-            key +
-            'Max"></span>' +
-
-        "</div>" +
-
-        '<div class="frs-range-track">' +
-
-          '<div class="frs-range-highlight" ' +
-            'data-range-highlight="' +
-            key +
-          '"></div>' +
-
-          '<input type="range" ' +
-            'class="frs-range-input" ' +
-            'data-range-input="' +
-            key +
-            'Min" ' +
-            'min="' +
-            min +
-            '" ' +
-            'max="' +
-            safeMax +
-            '" ' +
-            'value="' +
-            min +
-          '">' +
-
-          '<input type="range" ' +
-            'class="frs-range-input" ' +
-            'data-range-input="' +
-            key +
-            'Max" ' +
-            'min="' +
-            min +
-            '" ' +
-            'max="' +
-            safeMax +
-            '" ' +
-            'value="' +
-            safeMax +
-          '">' +
-
-        "</div>" +
-
       "</div>"
     );
   }
 
-  function checkboxGroup(
-    key,
-    title,
-    options,
-    counts
-  ) {
-
-    if (options.length < 2) {
-      return "";
-    }
+  function checkboxGroup(key, title, options, counts) {
+    if (!options || options.length < 1) return "";
 
     var rows = options
       .map(function (opt) {
-
-        var id =
-          "frsChk_" +
-          key +
-          "_" +
-          opt.replace(/[^a-z0-9]/gi, "");
-
+        var id = "frsChk_" + key + "_" + String(opt).replace(/[^a-z0-9]/gi, "");
+        var count = counts[opt] || 0;
+        var disabled = count === 0 ? " is-disabled" : "";
         return (
-
-          '<label class="frs-checkbox-row" ' +
-            'for="' +
-            id +
-          '">' +
-
-            '<input type="checkbox" ' +
-              'id="' +
-              id +
-              '" ' +
-              'data-check-group="' +
-              key +
-              '" ' +
-              'value="' +
-              esc(opt) +
-              '" ' +
-              'checked>' +
-
-            "<span>" +
-              esc(opt) +
-            "</span>" +
-
-            '<span class="frs-checkbox-count">' +
-              (counts[opt] || 0) +
-            "</span>" +
-
+          '<label class="frs-checkbox-row' + disabled + '" for="' + id + '">' +
+            '<input type="checkbox" id="' + id + '" data-check-group="' + key + '" value="' + esc(opt) + '" checked>' +
+            '<span class="frs-checkbox-label">' + esc(opt) + "</span>" +
+            '<span class="frs-checkbox-count">' + count + "</span>" +
           "</label>"
         );
       })
       .join("");
 
     return (
-      '<div class="frs-filter-group" data-group="' + key + '">' +
-
-        '<div class="frs-filter-title">' +
-          esc(title) +
+      '<div class="frs-section is-open" data-section="' + key + '" data-group="' + key + '">' +
+        '<button type="button" class="frs-section-header" aria-expanded="true">' +
+          '<span class="frs-section-title">' +
+            esc(title) +
+            '<span class="frs-section-dot" aria-hidden="true"></span>' +
+          "</span>" +
+          '<svg class="frs-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">' +
+            '<path d="M6 9l6 6 6-6"/>' +
+          "</svg>" +
+        "</button>" +
+        '<div class="frs-section-body-wrapper">' +
+          '<div class="frs-section-body">' +
+            rows +
+          "</div>" +
         "</div>" +
-
-        rows +
-
       "</div>"
     );
   }
 
-  function wireRange(
-    key,
-    min,
-    max,
-    formatter
-  ) {
+  function wireRange(key, min, max, formatter) {
+    var group = filtersEl.querySelector('[data-range-group="' + key + '"]');
+    if (!group) return;
 
-    var group =
-      filtersEl.querySelector(
-        '[data-range-group="' +
-        key +
-        '"]'
-      );
+    var minInput = group.querySelector('[data-range-input="' + key + 'Min"]');
+    var maxInput = group.querySelector('[data-range-input="' + key + 'Max"]');
+    var minLabel = group.querySelector('[data-range-label="' + key + 'Min"]');
+    var maxLabel = group.querySelector('[data-range-label="' + key + 'Max"]');
+    var highlight = group.querySelector('[data-range-highlight="' + key + '"]');
 
-    if (!group) {
-      return;
-    }
-
-    var minInput =
-      group.querySelector(
-        '[data-range-input="' +
-        key +
-        'Min"]'
-      );
-
-    var maxInput =
-      group.querySelector(
-        '[data-range-input="' +
-        key +
-        'Max"]'
-      );
-
-    var minLabel =
-      group.querySelector(
-        '[data-range-label="' +
-        key +
-        'Min"]'
-      );
-
-    var maxLabel =
-      group.querySelector(
-        '[data-range-label="' +
-        key +
-        'Max"]'
-      );
-
-    var highlight =
-      group.querySelector(
-        '[data-range-highlight="' +
-        key +
-        '"]'
-      );
+    var debounceTimer = null;
 
     function refresh() {
+      var lo = Math.min(Number(minInput.value), Number(maxInput.value));
+      var hi = Math.max(Number(minInput.value), Number(maxInput.value));
 
-      var lo = Math.min(
-        Number(minInput.value),
-        Number(maxInput.value)
-      );
+      // Prevent crossing
+      if (Number(minInput.value) > Number(maxInput.value)) {
+        if (document.activeElement === minInput) {
+          maxInput.value = minInput.value;
+        } else {
+          minInput.value = maxInput.value;
+        }
+        lo = hi = Number(minInput.value);
+      }
 
-      var hi = Math.max(
-        Number(minInput.value),
-        Number(maxInput.value)
-      );
+      minLabel.textContent = formatter(lo);
+      maxLabel.textContent = formatter(hi);
 
-      minLabel.textContent =
-        formatter(lo);
+      var pctLo = max > min ? ((lo - min) / (max - min)) * 100 : 0;
+      var pctHi = max > min ? ((hi - min) / (max - min)) * 100 : 100;
 
-      maxLabel.textContent =
-        formatter(hi);
-
-      var pctLo =
-        max > min
-          ? ((lo - min) / (max - min)) * 100
-          : 0;
-
-      var pctHi =
-        max > min
-          ? ((hi - min) / (max - min)) * 100
-          : 100;
-
-      highlight.style.left =
-        pctLo + "%";
-
-      highlight.style.right =
-        (100 - pctHi) + "%";
+      highlight.style.left = pctLo + "%";
+      highlight.style.right = (100 - pctHi) + "%";
 
       if (key === "duration") {
         state.filters.durationMin = lo;
         state.filters.durationMax = hi;
       }
-
       if (key === "price") {
         state.filters.priceMin = lo;
         state.filters.priceMax = hi;
       }
     }
 
-    minInput.addEventListener(
-      "input",
-      function () {
-        refresh();
+    function onInput() {
+      refresh();
+      if (typeof updateResetVisibility === "function") updateResetVisibility();
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(function () {
         renderList();
-      }
-    );
+      }, 280);
+    }
 
-    maxInput.addEventListener(
-      "input",
-      function () {
-        refresh();
-        renderList();
-      }
-    );
+    minInput.addEventListener("input", onInput);
+    maxInput.addEventListener("input", onInput);
+
+    // Keyboard support
+    [minInput, maxInput].forEach(function (inp) {
+      inp.addEventListener("keydown", function (e) {
+        var step = Number(inp.step) || 1;
+        if (e.shiftKey) step *= 10;
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          e.preventDefault();
+          inp.value = Math.max(Number(inp.min), Number(inp.value) - step);
+          onInput();
+        } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          e.preventDefault();
+          inp.value = Math.min(Number(inp.max), Number(inp.value) + step);
+          onInput();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          inp.value = inp.min;
+          onInput();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          inp.value = inp.max;
+          onInput();
+        }
+      });
+    });
 
     refresh();
   }
+
+  function wireAccordions() {
+    if (!filtersEl) return;
+    filtersEl.querySelectorAll(".frs-section-header").forEach(function (btn) {
+      if (btn.__bound) return;
+      btn.__bound = true;
+      btn.addEventListener("click", function () {
+        var section = btn.closest(".frs-section");
+        if (!section) return;
+        var isOpen = section.classList.toggle("is-open");
+        btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+
+        // Scroll into view if needed
+        if (isOpen && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          setTimeout(function () {
+            section.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }, 50);
+        }
+      });
+    });
+  }
+
+  function wireResetButton() {
+    var resetBtn = filtersEl && filtersEl.querySelector(".frs-reset-btn");
+    if (!resetBtn || resetBtn.__bound) return;
+    resetBtn.__bound = true;
+    resetBtn.addEventListener("click", function () {
+      // Reset all ranges
+      filtersEl.querySelectorAll("[data-range-input]").forEach(function (inp) {
+        if (inp.dataset.rangeInput.endsWith("Min")) {
+          inp.value = inp.min;
+        } else {
+          inp.value = inp.max;
+        }
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      // Check all checkboxes
+      filtersEl.querySelectorAll('input[type="checkbox"]').forEach(function (c) {
+        c.checked = true;
+      });
+      // Re-apply
+      if (typeof wireCheckboxes === "function") {
+        ["airline", "cabin", "stops", "baggage"].forEach(function (k) {
+          try { wireCheckboxes(k); } catch (e) {}
+        });
+      }
+      renderList();
+      updateResetVisibility();
+    });
+  }
+
+  function updateResetVisibility() {
+    var resetBtn = filtersEl && filtersEl.querySelector(".frs-reset-btn");
+    if (!resetBtn) return;
+
+    var activeCount = 0;
+
+    // Each modified range counts as 1 active filter
+    var rangeGroups = {};
+    filtersEl.querySelectorAll("[data-range-input]").forEach(function (inp) {
+      var key = (inp.dataset.rangeInput || "").replace(/Min$|Max$/, "");
+      if (!key) return;
+      if (!rangeGroups[key]) rangeGroups[key] = { min: null, max: null, elMin: null, elMax: null };
+      if (inp.dataset.rangeInput.endsWith("Min")) {
+        rangeGroups[key].min = Number(inp.value);
+        rangeGroups[key].elMin = inp;
+      } else {
+        rangeGroups[key].max = Number(inp.value);
+        rangeGroups[key].elMax = inp;
+      }
+    });
+    Object.keys(rangeGroups).forEach(function (key) {
+      var g = rangeGroups[key];
+      if (!g.elMin || !g.elMax) return;
+      var fullMin = Number(g.elMin.min);
+      var fullMax = Number(g.elMax.max);
+      if (g.min > fullMin || g.max < fullMax) activeCount += 1;
+    });
+
+    // Each unchecked checkbox group that has any unchecked option counts as 1
+    // (or count each unchecked option — SnappTrip style counts groups/actions)
+    var groups = {};
+    filtersEl.querySelectorAll('input[type="checkbox"][data-check-group]').forEach(function (c) {
+      var g = c.getAttribute("data-check-group");
+      if (!groups[g]) groups[g] = { total: 0, checked: 0 };
+      groups[g].total += 1;
+      if (c.checked) groups[g].checked += 1;
+    });
+    Object.keys(groups).forEach(function (g) {
+      if (groups[g].checked < groups[g].total) activeCount += 1;
+    });
+
+    var countEl = resetBtn.querySelector(".frs-reset-count");
+    if (countEl) {
+      countEl.textContent = activeCount > 0 ? "(" + activeCount + ")" : "";
+    }
+    resetBtn.classList.toggle("is-visible", activeCount > 0);
+
+    // Mark sections that have active filters with a dot
+    filtersEl.querySelectorAll(".frs-section").forEach(function (sec) {
+      var has = false;
+      var rangeKey = sec.getAttribute("data-range-group");
+      if (rangeKey && rangeGroups[rangeKey]) {
+        var g = rangeGroups[rangeKey];
+        if (g.elMin && g.elMax) {
+          if (g.min > Number(g.elMin.min) || g.max < Number(g.elMax.max)) has = true;
+        }
+      }
+      var groupKey = sec.getAttribute("data-group");
+      if (groupKey && groups[groupKey] && groups[groupKey].checked < groups[groupKey].total) {
+        has = true;
+      }
+      sec.classList.toggle("has-active", has);
+    });
+  }
+
 
   function wireCheckboxes(key) {
 
@@ -1226,6 +1239,9 @@
               checked;
 
             renderList();
+            if (typeof updateResetVisibility === "function") {
+              updateResetVisibility();
+            }
           }
         );
       }
@@ -1233,146 +1249,99 @@
   }
 
   function buildFilters() {
-
-    var b =
-      computeBounds(state.flights);
+    var b = computeBounds(state.flights);
 
     state.filters = {
-
-      priceMin:
-        b.priceMin,
-
-      priceMax:
-        b.priceMax,
-
-      durationMin:
-        b.durationMin,
-
-      durationMax:
-        b.durationMax,
-
-      airlines:
-        b.airlines.slice(),
-
-      cabins:
-        b.cabins.slice(),
-
-      stops:
-        b.stops.slice(),
-
-      baggages:
-        b.baggages.slice()
+      priceMin: b.priceMin,
+      priceMax: b.priceMax,
+      durationMin: b.durationMin,
+      durationMax: b.durationMax,
+      airlines: b.airlines.slice(),
+      cabins: b.cabins.slice(),
+      stops: b.stops.slice(),
+      baggages: b.baggages.slice()
     };
 
-    if (!filtersEl) {
-      return;
-    }
+    if (!filtersEl) return;
 
     var html =
-      '<div class="frs-filters-count" ' +
-        'id="frsFiltersCount">' +
-      '</div>';
+      '<div class="frs-filters-header">' +
+        '<h3 class="frs-filters-title">Filters</h3>' +
+        '<button type="button" class="frs-reset-btn" aria-label="Clear filters">' +
+          '<i class="fa-solid fa-trash-can frs-reset-icon" aria-hidden="true"></i>' +
+          '<span class="frs-reset-label">Clear filters</span> ' +
+          '<span class="frs-reset-count"></span>' +
+        '</button>' +
+      "</div>" +
+      '<div class="frs-filters-body" tabindex="0" role="region" aria-label="Filter options">';
 
-    if (
-      b.durationMax >
-      b.durationMin
-    ) {
-      html += rangeRow(
-        "duration",
-        "Duration",
-        b.durationMin,
-        b.durationMax
-      );
+    // Duration
+    if (b.durationMax > b.durationMin) {
+      html += rangeRow("duration", "Duration", b.durationMin, b.durationMax);
     }
 
-    if (
-      b.priceMax >
-      b.priceMin
-    ) {
-      html += rangeRow(
-        "price",
-        "Price",
-        b.priceMin,
-        b.priceMax
-      );
+    // Price
+    if (b.priceMax > b.priceMin) {
+      html += rangeRow("price", "Price", b.priceMin, b.priceMax);
     }
 
-    html += checkboxGroup(
-      "airline",
-      "Airline",
-      b.airlines,
-      b.airlineCounts
-    );
+    // Airline
+    html += checkboxGroup("airline", "Airline", b.airlines, b.airlineCounts);
 
-    html += checkboxGroup(
-      "cabin",
-      "Cabin class",
-      b.cabins,
-      b.cabinCounts
-    );
+    // Cabin
+    html += checkboxGroup("cabin", "Cabin class", b.cabins, b.cabinCounts);
 
-    /*
-     * در انتهای فیلترها:
-     * 1. تعداد توقف
-     * 2. مقدار بار مجاز
-     */
-    html += checkboxGroup(
-      "stops",
-      "Stops",
-      b.stops,
-      b.stopsCounts
-    );
+    // Stops
+    html += checkboxGroup("stops", "Stops", b.stops, b.stopsCounts);
 
-    html += checkboxGroup(
-      "baggage",
-      "Baggage allowance",
-      b.baggages,
-      b.baggageCounts
-    );
+    // Baggage
+    html += checkboxGroup("baggage", "Baggage allowance", b.baggages, b.baggageCounts);
 
-    filtersEl.innerHTML =
-      html;
+    html += "</div>"; // close body
 
+    filtersEl.innerHTML = html;
     filtersEl.hidden = false;
+    filtersEl.classList.add("frs-filters"); // ensure class
 
-    if (
-      b.durationMax >
-      b.durationMin
-    ) {
-      wireRange(
-        "duration",
-        b.durationMin,
-        b.durationMax,
-        formatDurationLabel
-      );
+    // Wire ranges
+    if (b.durationMax > b.durationMin) {
+      wireRange("duration", b.durationMin, b.durationMax, formatDurationLabel);
     }
-
-    if (
-      b.priceMax >
-      b.priceMin
-    ) {
-      wireRange(
-        "price",
-        b.priceMin,
-        b.priceMax,
-        function (v) {
-          return formatPrice(
-            v,
-            (
-              state.flights[0] &&
-              state.flights[0].price.currency
-            ) || ""
-          );
-        }
-      );
+    if (b.priceMax > b.priceMin) {
+      wireRange("price", b.priceMin, b.priceMax, function (v) {
+        return formatPrice(v, (state.flights[0] && state.flights[0].price.currency) || "");
+      });
     }
 
     wireCheckboxes("airline");
     wireCheckboxes("cabin");
     wireCheckboxes("stops");
     wireCheckboxes("baggage");
-  }
 
+    wireAccordions();
+    wireResetButton();
+    updateResetVisibility();
+
+    // Scroll shadow for header + keep wheel scroll inside the panel
+    var body = filtersEl.querySelector(".frs-filters-body");
+    if (body) {
+      body.addEventListener("scroll", function () {
+        filtersEl.classList.toggle("is-scrolled", body.scrollTop > 0);
+      });
+      // Ensure mouse wheel always scrolls the filter body when hovering it
+      body.addEventListener("wheel", function (e) {
+        var el = body;
+        var atTop = el.scrollTop <= 0;
+        var atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+        if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) {
+          // allow page scroll only when already at edge
+          return;
+        }
+        // otherwise consume the wheel so the panel scrolls
+        e.stopPropagation();
+      }, { passive: true });
+    }
+  }
   // ---------- filter + sort + render ----------
 
   function applyFiltersAndSort() {
@@ -1543,6 +1512,12 @@
       window.__frUpdateMobileCount(visible.length);
     }
 
+    if (window.__frUpdateResultsTitle) {
+      var origin = (state.params && state.params.origin) || "";
+      var dest = (state.params && state.params.destination) || "";
+      window.__frUpdateResultsTitle(visible.length, origin, dest);
+    }
+
     if (!visible.length) {
 
       root.innerHTML =
@@ -1623,6 +1598,93 @@
       }
     );
   }
+
+
+  // ---------- New Results + Sort Panel (Desktop) ----------
+  (function initSortPanel() {
+    var trigger = document.getElementById("frSortTrigger");
+    var panel = document.getElementById("frSortPanel");
+    var closeBtn = document.getElementById("frSortClose");
+    var labelEl = document.getElementById("frSortLabel");
+    var countEl = document.getElementById("frResultsCount");
+    var titleEl = document.getElementById("frResultsTitle");
+
+    if (!trigger || !panel) return;
+
+    var sortLabels = {
+      recommended: "Recommended",
+      price: "Cheapest",
+      price_desc: "Most expensive",
+      duration: "Shortest duration",
+      departure: "Earliest departure",
+      departure_desc: "Latest departure"
+    };
+
+    function openPanel() {
+      panel.hidden = false;
+      panel.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+    }
+    function closePanel() {
+      panel.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+      setTimeout(function () { panel.hidden = true; }, 200);
+    }
+
+    trigger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (panel.classList.contains("is-open")) closePanel();
+      else openPanel();
+    });
+
+    if (closeBtn) closeBtn.addEventListener("click", closePanel);
+
+    document.addEventListener("click", function (e) {
+      if (!panel.classList.contains("is-open")) return;
+      if (!panel.contains(e.target) && e.target !== trigger && !trigger.contains(e.target)) {
+        closePanel();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && panel.classList.contains("is-open")) closePanel();
+    });
+
+    panel.querySelectorAll(".fr-sort-option").forEach(function (opt) {
+      opt.addEventListener("click", function () {
+        var sort = opt.dataset.sort;
+        panel.querySelectorAll(".fr-sort-option").forEach(function (o) {
+          o.classList.remove("is-selected");
+          o.setAttribute("aria-checked", "false");
+        });
+        opt.classList.add("is-selected");
+        opt.setAttribute("aria-checked", "true");
+
+        if (labelEl) labelEl.textContent = sortLabels[sort] || sort;
+        state.sort = sort;
+
+        // Also sync old buttons if present
+        if (sortLine) {
+          sortLine.querySelectorAll(".fr-sort-btn").forEach(function (b) {
+            b.classList.toggle("is-active", b.dataset.sort === sort);
+          });
+        }
+
+        setTimeout(closePanel, 120);
+        renderList();
+      });
+    });
+
+    // Expose a helper to update the results count title
+    window.__frUpdateResultsTitle = function (count, origin, dest) {
+      if (countEl) countEl.textContent = count;
+      if (titleEl && origin && dest) {
+        titleEl.innerHTML = '<span class="count">' + count + '</span> flights ' + origin + ' to ' + dest;
+      } else if (titleEl) {
+        titleEl.innerHTML = '<span class="count">' + count + '</span> flights';
+      }
+    };
+  })();
 
   // ---------- date/price strip (one-way searches only) ----------
 
@@ -2130,31 +2192,84 @@
   async function loadFlights() {
 
     if (toolbarEl) {
-      toolbarEl.hidden =
-        true;
+      toolbarEl.hidden = true;
+    }
+
+    var countEl = document.getElementById("frResultsCount");
+    if (countEl) countEl.textContent = "0";
+
+    var sortPanel = document.getElementById("frSortPanel");
+    if (sortPanel) {
+      sortPanel.classList.remove("is-open");
+      sortPanel.hidden = true;
     }
 
     if (dateStripEl) {
-      dateStripEl.hidden =
-        true;
+      dateStripEl.hidden = true;
     }
 
     if (filtersEl) {
-      filtersEl.hidden =
-        true;
-
-      filtersEl.innerHTML =
-        "";
+      filtersEl.hidden = true;
+      filtersEl.innerHTML = "";
     }
 
     root.innerHTML =
-      '<div class="fr-message">' +
-        '<div class="fr-spinner"></div>' +
-        "<p>" +
-          "Searching for the best fares&hellip; " +
-          "this can take up to 20 seconds." +
-        "</p>" +
-      "</div>";
+      '<div class="fr-loading-wrap">' +
+        '<div class="fr-loading-hero">' +
+          '<div class="fr-loading-plane-card">' +
+            (root.dataset.loadingImg
+              ? '<img class="fr-loading-plane" src="' + root.dataset.loadingImg + '" alt="Searching flights">'
+              : '<div class="fr-loading-plane-fallback" aria-hidden="true">✈</div>') +
+          '</div>' +
+          '<p class="fr-loading-title">Searching for flights…</p>' +
+          '<p class="fr-loading-sub">Finding the best fares for you.</p>' +
+        '</div>' +
+      '</div>';
+
+    // Toolbar: show searching label
+    if (toolbarEl) {
+      toolbarEl.hidden = false;
+      var titleEl = document.getElementById("frResultsTitle");
+      if (titleEl) {
+        var q = new URLSearchParams(window.location.search);
+        var o = q.get("origin") || q.get("from") || "";
+        var d = q.get("destination") || q.get("to") || "";
+        var route = (o && d) ? (o + " to " + d) : "your route";
+        titleEl.innerHTML = 'Searching for flights ' + route + '…';
+      }
+      var sortTrigger = document.getElementById("frSortTrigger");
+      if (sortTrigger) sortTrigger.style.visibility = "hidden";
+    }
+
+    // Filters skeleton
+    if (filtersEl) {
+      filtersEl.hidden = false;
+      filtersEl.innerHTML =
+        '<div class="frs-filters-header"><h3 class="frs-filters-title">Filters</h3></div>' +
+        '<div class="frs-filters-body frs-filters-skeleton">' +
+          '<div class="fr-skel-line fr-skel-line--title"></div>' +
+          '<div class="fr-skel-line"></div>' +
+          '<div class="fr-skel-line fr-skel-line--short"></div>' +
+          '<div class="fr-skel-line fr-skel-line--title"></div>' +
+          '<div class="fr-skel-line"></div>' +
+          '<div class="fr-skel-line fr-skel-line--short"></div>' +
+          '<div class="fr-skel-line fr-skel-line--title"></div>' +
+          '<div class="fr-skel-line"></div>' +
+          '<div class="fr-skel-line"></div>' +
+          '<div class="fr-skel-line fr-skel-line--short"></div>' +
+        '</div>';
+    }
+
+    // Date strip skeleton
+    if (dateStripEl) {
+      dateStripEl.hidden = false;
+      if (dateTrackEl) {
+        dateTrackEl.innerHTML = [0,1,2,3,4,5,6].map(function () {
+          return '<div class="frs-date-cell frs-date-cell--skel"><span class="fr-skel-line"></span><span class="fr-skel-line fr-skel-line--short"></span></div>';
+        }).join("");
+      }
+    }
+
 
     var data;
 
@@ -2282,9 +2397,10 @@
     buildFilters();
 
     if (toolbarEl) {
-      toolbarEl.hidden =
-        false;
+      toolbarEl.hidden = false;
     }
+    var sortTrigger = document.getElementById("frSortTrigger");
+    if (sortTrigger) sortTrigger.style.visibility = "";
 
     renderList();
   }
